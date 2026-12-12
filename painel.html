@@ -147,6 +147,7 @@ button:disabled{opacity:.5;cursor:default}
       <div class="total"><b id="tAcomp">0</b><span>Acompanhantes</span></div>
       <div class="total"><b id="tCri">0</b><span>Crianças</span></div>
       <div class="total destaque"><b id="tPessoas">0</b><span>Total de pessoas</span></div>
+      <div class="total" style="border-color:rgba(255,107,157,.4)"><b id="tCancelados" style="color:#ffb3cd">0</b><span>Avisaram que não vão</span></div>
     </div>
 
     <div class="acoes">
@@ -234,8 +235,9 @@ function render(){
     String(d.criancas || '').toLowerCase().includes(termo)
   );
 
-  let conf = 0, acomp = 0, cri = 0;
+  let conf = 0, acomp = 0, cri = 0, cancelados = 0;
   DADOS.forEach(d => {
+    if (d.tipo === 'cancelamento'){ cancelados++; return; }
     conf++;
     if (String(d.acompanhante || '').trim()) acomp++;
     cri += contarCriancas(d.criancas);
@@ -244,6 +246,7 @@ function render(){
   document.getElementById('tAcomp').textContent = acomp;
   document.getElementById('tCri').textContent = cri;
   document.getElementById('tPessoas').textContent = conf + acomp + cri;
+  document.getElementById('tCancelados').textContent = cancelados;
 
   const lista = document.getElementById('lista');
   if (!filtrados.length){
@@ -255,6 +258,7 @@ function render(){
   }
 
   lista.innerHTML = filtrados.map(d => {
+    const cancelado = d.tipo === 'cancelamento';
     const acompanhante = String(d.acompanhante || '').trim();
     const criancas = String(d.criancas || '').trim();
     const nCri = contarCriancas(criancas);
@@ -265,8 +269,12 @@ function render(){
     } catch { data = ''; }
 
     let detalhes = '';
-    if (acompanhante) detalhes += `<div class="linha"><em>Acompanhante</em><span>${esc(acompanhante)}</span></div>`;
-    if (criancas)     detalhes += `<div class="linha"><em>Crianças (${nCri})</em><span>${esc(criancas)}</span></div>`;
+    if (!cancelado && acompanhante) detalhes += `<div class="linha"><em>Acompanhante</em><span>${esc(acompanhante)}</span></div>`;
+    if (!cancelado && criancas)     detalhes += `<div class="linha"><em>Crianças (${nCri})</em><span>${esc(criancas)}</span></div>`;
+
+    const selo = cancelado
+      ? `<div class="selo" style="background:rgba(255,107,157,.14);border-color:rgba(255,107,157,.4);color:#ffb3cd">Avisou que não vai</div>`
+      : `<div class="selo">${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}</div>`;
 
     return `<div class="cartao">
       <div class="topo">
@@ -274,7 +282,7 @@ function render(){
         <div class="quando">${data}</div>
       </div>
       ${detalhes ? `<div class="detalhes">${detalhes}</div>` : ''}
-      <div class="selo">${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}</div>
+      ${selo}
     </div>`;
   }).join('');
 }
@@ -286,14 +294,15 @@ function esc(t){
 
 /* ---------- exportar ---------- */
 function exportarCSV(){
-  const linhas = [['Nome','Acompanhante','Criancas','Total de pessoas','Data']];
+  const linhas = [['Nome','Acompanhante','Criancas','Total de pessoas','Data','Status']];
   DADOS.forEach(d => {
-    const acompanhante = String(d.acompanhante || '').trim();
-    const criancas = String(d.criancas || '').trim();
-    const pessoas = 1 + (acompanhante ? 1 : 0) + contarCriancas(criancas);
+    const cancelado = d.tipo === 'cancelamento';
+    const acompanhante = cancelado ? '' : String(d.acompanhante || '').trim();
+    const criancas = cancelado ? '' : String(d.criancas || '').trim();
+    const pessoas = cancelado ? 0 : 1 + (acompanhante ? 1 : 0) + contarCriancas(criancas);
     let data = '';
     try { data = new Date(d.data).toLocaleString('pt-BR'); } catch {}
-    linhas.push([d.nome || '', acompanhante, criancas, pessoas, data]);
+    linhas.push([d.nome || '', acompanhante, criancas, pessoas, data, cancelado ? 'Não vai' : 'Confirmado']);
   });
   const csv = '﻿' + linhas
     .map(l => l.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';'))

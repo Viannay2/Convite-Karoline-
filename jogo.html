@@ -20,6 +20,8 @@
   button:active { transform: scale(.96); }
   .erro { color: #fca5a5; font-size: 13px; min-height: 16px; }
   .oculto { display: none !important; }
+  .contagem-jogo { margin-top: 10px; font-weight: 700; color: #fff7d6; background: linear-gradient(135deg, rgba(252,211,77,.10), rgba(168,85,247,.13)); border: 1px solid rgba(252,211,77,.3); border-radius: 12px; padding: 8px 14px; animation: pulsar 1.6s ease-in-out infinite; }
+  @keyframes pulsar { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
   #txtPontos { font-size: 30px !important; color: #fcd34d !important; font-weight: 800; text-shadow: 0 0 14px rgba(251,191,36,.7); }
   #txtPosicao { font-size: 17px !important; color: #fff !important; font-weight: 700; }
   #txtPodio { color: #fde68a !important; font-weight: 700; }
@@ -61,10 +63,12 @@
     <h1>Ajude a Karoline<br>a chegar aos 18!</h1>
     <p>Pule de nuvem em nuvem e pegue as argolas</p>
     <p class="premio">🏆 Top 3 do ranking ganham um brinde surpresa na festa! 🎁</p>
+    <p class="contagem-jogo" id="contagemJogo"></p>
     <input id="nome" maxlength="20" placeholder="Seu nome" autocomplete="off">
     <div class="erro" id="erro"></div>
     <button id="btnJogar">Jogar</button>
-    <p style="font-size:13px">Segure o lado esquerdo ou direito da tela para mover</p>
+    <p style="font-size:13px" id="dicaToque">Segure o lado esquerdo ou direito da tela para mover</p>
+    <p class="oculto" id="msgEncerrado" style="margin-top:14px;font-size:15px;line-height:1.5">🎉 O jogo encerrou! Parabéns às 3 campeãs — o resultado final está logo abaixo 👇</p>
   </div>
 
   <!-- TELA 2: fim de jogo -->
@@ -80,7 +84,7 @@
 </div>
 
 <div id="ranking">
-  <h2>🏆 Ranking ao vivo</h2>
+  <h2 id="tituloRanking">🏆 Ranking ao vivo</h2>
   <p class="sub">Os 3 primeiros ganham um brinde surpresa na festa 🎁</p>
   <p class="dica" id="totalJogadores"></p>
   <div class="podio" id="podio"></div>
@@ -98,6 +102,22 @@ const ALTURA_POR_ANO = 500; // pixels subidos para ganhar 1 ano
 // ===== RANKING ONLINE (Firebase Realtime Database) =====
 // Cole aqui o endereco do seu banco (sem barra no final):
 const FIREBASE_URL = 'https://karoline18-61ec0-default-rtdb.firebaseio.com';
+
+// Jogo fecha pra novas pontuacoes nesta data — depois disso so mostra os 3 vencedores
+const DATA_ENCERRAMENTO = new Date('2026-12-16T23:59:59-03:00');
+function jogoEncerrado() { return new Date() > DATA_ENCERRAMENTO; }
+
+function aplicarEncerramento() {
+  if (!jogoEncerrado()) return;
+  document.getElementById('nome').classList.add('oculto');
+  document.getElementById('erro').classList.add('oculto');
+  document.getElementById('btnJogar').classList.add('oculto');
+  document.getElementById('dicaToque').classList.add('oculto');
+  document.getElementById('contagemJogo').classList.add('oculto');
+  document.getElementById('msgEncerrado').classList.remove('oculto');
+  document.getElementById('tituloRanking').textContent = '🏆 Resultado final';
+  document.getElementById('lista').classList.add('oculto');
+}
 
 // ===== PREPARACAO =====
 const canvas = document.getElementById('jogo');
@@ -135,6 +155,7 @@ async function carregarRanking() {
 }
 
 async function salvarPontuacao(nome, pontos) {
+  if (jogoEncerrado()) return pontos;
   const url = FIREBASE_URL + '/ranking/' + encodeURIComponent(chaveDoNome(nome)) + '.json';
   try {
     const atual = await (await fetch(url)).json();
@@ -491,7 +512,25 @@ function loop(agora) {
 }
 
 // ===== TELAS =====
+function formatarContagem(diff) {
+  const dias = Math.floor(diff / 86400000);
+  const horas = Math.floor(diff / 3600000) % 24;
+  const mins = Math.floor(diff / 60000) % 60;
+  if (dias > 0) return dias + 'd ' + horas + 'h';
+  if (horas > 0) return horas + 'h ' + mins + 'min';
+  const segs = Math.floor(diff / 1000) % 60;
+  return mins + 'min ' + segs + 's';
+}
+function atualizarContagemJogo() {
+  const el = document.getElementById('contagemJogo');
+  if (!el) return;
+  const diff = DATA_ENCERRAMENTO - new Date();
+  if (diff <= 0) { aplicarEncerramento(); return; }
+  el.textContent = '⏳ Faltam ' + formatarContagem(diff) + ' pra jogar e entrar no ranking!';
+}
+
 function comecar() {
+  if (jogoEncerrado()) return;
   const nome = document.getElementById('nome').value.trim();
   if (!nome) { document.getElementById('erro').textContent = 'Digite seu nome para entrar no ranking'; return; }
   nomeJogador = nome;
@@ -531,6 +570,9 @@ document.getElementById('nome').oninput = () => document.getElementById('erro').
 document.getElementById('nome').onkeydown = e => { if (e.key === 'Enter') comecar(); };
 try { document.getElementById('nome').value = localStorage.getItem('ultimoNome') || ''; nomeJogador = document.getElementById('nome').value; } catch (e) {}
 
+aplicarEncerramento();
+atualizarContagemJogo();
+setInterval(atualizarContagemJogo, 30000);
 mostrarRanking();
 setInterval(() => { if (!document.hidden && (!estado || !estado.jogando)) mostrarRanking(); }, 15000); // ranking ao vivo
 requestAnimationFrame(loop);

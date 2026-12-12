@@ -31,23 +31,57 @@
   .rodape { margin-top: 24px; font-size: 13px; color: #8b7bb5; }
   .rodape a { color: #c4b5fd; }
   .btn { display: inline-block; margin-top: 20px; padding: 14px 28px; border-radius: 999px; background: #a855f7; color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 0 16px #a855f7; }
+  .oculto { display: none !important; }
+  .contagem-jogo { margin-top: 10px; font-weight: 700; color: #fff7d6; background: linear-gradient(135deg, rgba(252,211,77,.10), rgba(168,85,247,.13)); border: 1px solid rgba(252,211,77,.3); border-radius: 12px; padding: 8px 14px; animation: pulsar 1.6s ease-in-out infinite; }
+  @keyframes pulsar { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 </style>
 </head>
 <body>
 <div class="caixa">
   <h1>Ranking dos 18 da Karoline</h1>
-  <p class="sub">Os 3 primeiros ganham um brinde na festa</p>
+  <p class="sub" id="subtitulo">Os 3 primeiros ganham um brinde na festa</p>
+  <p class="contagem-jogo" id="contagemRanking"></p>
 
   <div class="podio" id="podio"></div>
   <ol id="lista"></ol>
 
-  <a class="btn" href="jogo.html">Jogar agora</a>
-  <p class="rodape">Atualiza sozinho a cada 10 segundos · <a href="index.html">Voltar ao convite</a></p>
+  <a class="btn" id="btnJogarAgora" href="jogo.html">Jogar agora</a>
+  <p class="rodape"><span id="textoAtualiza">Atualiza sozinho a cada 10 segundos</span> · <a href="index.html">Voltar ao convite</a></p>
 </div>
 
 <script>
 // Mesmo endereco que esta no jogo.html:
 const FIREBASE_URL = 'https://karoline18-61ec0-default-rtdb.firebaseio.com';
+
+// Mesma data de encerramento do jogo.html
+const DATA_ENCERRAMENTO = new Date('2026-12-16T23:59:59-03:00');
+function jogoEncerrado() { return new Date() > DATA_ENCERRAMENTO; }
+
+function formatarContagem(diff) {
+  const dias = Math.floor(diff / 86400000);
+  const horas = Math.floor(diff / 3600000) % 24;
+  const mins = Math.floor(diff / 60000) % 60;
+  if (dias > 0) return dias + 'd ' + horas + 'h';
+  if (horas > 0) return horas + 'h ' + mins + 'min';
+  const segs = Math.floor(diff / 1000) % 60;
+  return mins + 'min ' + segs + 's';
+}
+function atualizarContagemRanking() {
+  const el = document.getElementById('contagemRanking');
+  if (!el) return;
+  const diff = DATA_ENCERRAMENTO - new Date();
+  if (diff <= 0) { el.classList.add('oculto'); aplicarEncerramento(); return; }
+  el.textContent = '⏳ Faltam ' + formatarContagem(diff) + ' pra jogar!';
+}
+
+function aplicarEncerramento() {
+  if (!jogoEncerrado()) return;
+  document.getElementById('subtitulo').textContent = 'Parabéns às 3 campeãs! 🎉';
+  document.getElementById('lista').classList.add('oculto');
+  document.getElementById('btnJogarAgora').classList.add('oculto');
+  document.getElementById('textoAtualiza').textContent = 'Resultado final';
+  document.getElementById('contagemRanking').classList.add('oculto');
+}
 
 // desenho do trofeu (a cor muda para ouro, prata e bronze)
 function trofeu(cor) {
@@ -88,6 +122,9 @@ async function atualizar() {
     .map((p, i) => `<li><span>${i + 4}º ${limpar(p.nome)}</span><span>${p.pontos}</span></li>`).join('');
 }
 
+aplicarEncerramento();
+atualizarContagemRanking();
+setInterval(atualizarContagemRanking, 30000);
 atualizar();
 setInterval(atualizar, 10000);
 </script>
