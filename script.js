@@ -537,6 +537,9 @@ function registrarNaLista(dados){
 }
 
 function jaConfirmei(){
+  const nome = (prompt('Que bom! Me diz seu nome pra eu adicionar a lista:') || '').trim();
+  if (nome.length < 2) return;
+  registrarNaLista({ nome, acompanhante: '', criancas: '', total: 1, tipo: 'ja-confirmou' });
   confete();
   toast('Que alegria! Te esperamos no dia 18 💜');
 }
